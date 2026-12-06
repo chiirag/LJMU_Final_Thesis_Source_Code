@@ -189,9 +189,6 @@ the shock/shift detection rules, and the definition of the cost model's timing i
 * **Full profile refuses to start** - `validate_full_profile` found subsampling or a non-standard checkpoint; use another profile for reduced runs.
 
 ## Known limitations
-
-* Not runtime-validated; API drift in `chronos-forecasting`, GluonTS or LightGBM may require small fixes.
-* Retrospective regime labels and archival price-delay assumptions cannot reproduce historical publication vintages.
 * WRMSSE is computed for M5 only; coherent probabilistic evaluation across hierarchy levels is out of scope (as in the dissertation).
 * Serving timings depend on hardware and software versions; the cost model is conditional on stated rates.
 * The optional statistical tests have few effective origins (Appendix F) and are disabled by default.
