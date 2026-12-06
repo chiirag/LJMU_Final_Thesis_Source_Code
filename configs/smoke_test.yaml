@@ -1,0 +1,72 @@
+# Smoke-test profile: a small, genuine-data end-to-end check of every stage after delivery.
+# Uses real downloaded archives on tiny populations and two origins per horizon.
+includes: [datasets.yaml, models.yaml, evaluation.yaml, cost_assumptions.yaml]
+profile:
+  name: smoke_test
+  description: Genuine data, tiny populations; verifies plumbing only - never report these numbers.
+paths:
+  predictions: outputs/smoke/predictions
+  metrics: outputs/smoke/metrics
+  tables: outputs/smoke/tables
+  figures: outputs/smoke/figures
+  benchmarks: outputs/smoke/benchmarks
+  manifests: outputs/smoke/manifests
+  reports: outputs/smoke/reports
+datasets:
+  m5: {subsample_series: 60, subsample_seed: 7}
+  dominick: {benchmark_sample_size: 100, sample_ids_file: dominick_smoke_sample_ids.csv}
+  car_parts: {subsample_series: 100, subsample_seed: 7}
+experiment:
+  models: [arima, ets, lgbm_point, lgbm_quantile, chronos_mini, lag_llama]
+  final_holdout_models: {m5: [lgbm_point, chronos_mini, ets]}
+evaluation:
+  max_origins_override: 2
+models:
+  arima: {engine: statsforecast, n_jobs: 2}
+  ets: {engine: statsforecast, n_jobs: 2}
+  lgbm_point: {num_boost_round: 50, train_origins: 4}
+  lgbm_quantile: {num_boost_round: 50, train_origins: 4}
+  lgbm_point_frozen: {num_boost_round: 50, train_origins: 4}
+  chronos_mini: {batch_size: 16, num_samples: 20}
+  lag_llama: {context_selection: cap, num_samples: 20, batch_size: 16}
+lightgbm_tuning:
+  m5: {enabled: false}
+  dominick: {enabled: false}
+  car_parts: {enabled: false}
+robustness:
+  model_groups:
+    Refit tree: [lgbm_point]
+    Frozen tree: [lgbm_point_frozen]
+    Chronos: [chronos_mini]
+    Lag-Llama: [lag_llama]
+    Local: [arima, ets]
+  scheduled_model_groups:
+    Refit tree: [lgbm_point]
+    Frozen tree: [lgbm_point_frozen]
+    Chronos: [chronos_mini]
+    Lag-Llama: [lag_llama]
+    Local: [ets]
+feature_access: {per_store: 1, train_origins: 4}
+recovery: {n_series: 64}
+supplementary:
+  gaussian: {n_obs: 256}
+  information_access: {n: 2000}
+inventory:
+  forecast_based:
+    enabled: true
+    cases:
+      - {dataset: car_parts, model: chronos_mini, lead_time: 3, costs: [[19, 1]]}
+statistics: {enabled: true, n_boot: 50,
+             comparisons: [{dataset: car_parts, horizon: 12, model_a: chronos_mini, model_b: ets, loss: scaled_abs, origin_spacing: 1}]}
+benchmarking:
+  models: [ets, lgbm_point, lgbm_quantile, chronos_mini]
+  batch_sizes: [8]
+  reference_batch: 8
+  workload: {n_series: 32, local_n_series: 5, warmup: 1, repetitions: 3, cold_in_subprocess: false}
+cost:
+  comparison: {frozen: chronos_mini, refitted: lgbm_quantile}
+  pareto: {dataset: m5, horizon: 28, volume: 1.0e6, cadence: weekly}
+reporting:
+  contrasts:
+    - {dataset: m5, horizon: 28, model_a: lgbm_point, model_b: chronos_mini}
+    - {dataset: car_parts, horizon: 12, model_a: chronos_mini, model_b: ets}

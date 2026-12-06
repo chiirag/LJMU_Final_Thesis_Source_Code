@@ -1,0 +1,184 @@
+# Model families and settings (Sections 3.3, 5; Appendix E, Table E.1).
+# Dataset-specific overrides live under models.<name>.datasets.<dataset>.
+
+_lgbm_m5_features: &lgbm_m5_features
+  lags: [1, 2, 3, 7, 14, 21, 28, 35, 56]
+  windows: [7, 14, 28, 56]
+  window_stats: [mean, std, zero_share]
+  calendar: true
+  events: true
+  snap: true
+  prices: true
+  price_delay: 14                 # archival publication-delay assumption (Section 4.3)
+  price_change_gap: 28
+  event_publication_lead: null    # null = calendar events and SNAP schedules published in advance
+  categoricals: [item_id, dept_id, cat_id, store_id, state_id]
+  target_scaling: none
+_lgbm_dominick_features: &lgbm_dominick_features
+  lags: [1, 2, 3, 4, 8, 12, 13, 26, 52]
+  windows: [4, 8, 13, 26]
+  window_stats: [mean, std, zero_share]
+  calendar: false                 # no calendar start per SKU; sequence position enters as 'age'
+  events: false
+  snap: false
+  prices: false
+  categoricals: []
+  target_scaling: mean_abs        # prefix-only per-origin scale for a pooled signed target
+  scaling_window: 52
+_lgbm_car_parts_features: &lgbm_car_parts_features
+  lags: [1, 2, 3, 6, 12]
+  windows: [3, 6, 12]
+  window_stats: [mean, std, zero_share]
+  calendar: true                  # month of year of the target month (common calendar)
+  events: false
+  snap: false
+  prices: false
+  categoricals: []
+  target_scaling: none
+
+models:
+  # ------------------------------------------------------------------ local statistical models
+  arima:
+    family: arima
+    engine: statsmodels           # statsmodels = exact 48-triple AICc grid; statsforecast = fast AutoARIMA
+    p_max: 3
+    d_max: 2
+    q_max: 3
+    d_selection: aicc             # 'aicc' (dissertation) or 'kpss' (Hyndman-Khandakar)
+    maxiter: 200
+    n_jobs: -1
+  ets:
+    family: ets
+    engine: statsmodels
+    n_sim: 1000                   # simulation paths for multiplicative models
+    maxiter: 1000
+    n_jobs: -1
+  # ------------------------------------------------------------------ pooled LightGBM
+  lgbm_point:
+    family: lightgbm
+    quantiles: false
+    refit_policy: every_origin
+    num_boost_round: 1000         # replaced by the tuned value when lightgbm_tuning is enabled
+    train_origins: 27
+    train_origin_step: 14
+    train_series_fraction: 1.0
+    datasets:
+      m5:
+        features: *lgbm_m5_features
+        lgb_params: {objective: tweedie, tweedie_variance_power: 1.1, learning_rate: 0.05, num_leaves: 127,
+                     min_child_samples: 50, feature_fraction: 0.85, num_threads: 0, force_col_wise: true}
+      dominick:
+        features: *lgbm_dominick_features
+        train_origins: 26
+        train_origin_step: 4
+        lgb_params: {objective: l1, learning_rate: 0.05, num_leaves: 63, min_child_samples: 50,
+                     feature_fraction: 0.85, num_threads: 0, force_col_wise: true}
+      car_parts:
+        features: *lgbm_car_parts_features
+        train_origins: 24
+        train_origin_step: 1
+        lgb_params: {objective: tweedie, tweedie_variance_power: 1.1, learning_rate: 0.03, num_leaves: 31,
+                     min_child_samples: 20, feature_fraction: 0.85, num_threads: 0, force_col_wise: true}
+  lgbm_quantile:
+    family: lightgbm
+    quantiles: true               # nine separate quantile models, monotone rearrangement after prediction
+    refit_policy: every_origin
+    num_boost_round: 1000
+    train_origins: 27
+    train_origin_step: 14
+    train_series_fraction: 1.0
+    datasets:
+      m5:
+        features: *lgbm_m5_features
+        lgb_params: {learning_rate: 0.05, num_leaves: 127, min_child_samples: 50, feature_fraction: 0.85,
+                     num_threads: 0, force_col_wise: true}
+      dominick:
+        features: *lgbm_dominick_features
+        train_origins: 26
+        train_origin_step: 4
+        lgb_params: {learning_rate: 0.05, num_leaves: 63, min_child_samples: 50, feature_fraction: 0.85,
+                     num_threads: 0, force_col_wise: true}
+      car_parts:
+        features: *lgbm_car_parts_features
+        train_origins: 24
+        train_origin_step: 1
+        lgb_params: {learning_rate: 0.03, num_leaves: 31, min_child_samples: 20, feature_fraction: 0.85,
+                     num_threads: 0, force_col_wise: true}
+  lgbm_point_frozen:              # frozen-tree robustness arm: first fit retained, inputs updated
+    family: lightgbm
+    quantiles: false
+    refit_policy: frozen
+    num_boost_round: 1000
+    train_origins: 27
+    train_origin_step: 14
+    datasets:
+      m5:
+        features: *lgbm_m5_features
+        lgb_params: {objective: tweedie, tweedie_variance_power: 1.1, learning_rate: 0.05, num_leaves: 127,
+                     min_child_samples: 50, feature_fraction: 0.85, num_threads: 0, force_col_wise: true}
+      dominick:
+        features: *lgbm_dominick_features
+        train_origins: 26
+        train_origin_step: 4
+        lgb_params: {objective: l1, learning_rate: 0.05, num_leaves: 63, min_child_samples: 50,
+                     feature_fraction: 0.85, num_threads: 0, force_col_wise: true}
+      car_parts:
+        features: *lgbm_car_parts_features
+        train_origins: 24
+        train_origin_step: 1
+        lgb_params: {objective: tweedie, tweedie_variance_power: 1.1, learning_rate: 0.03, num_leaves: 31,
+                     min_child_samples: 20, feature_fraction: 0.85, num_threads: 0, force_col_wise: true}
+  # ------------------------------------------------------------------ Chronos-T5 (original architecture only)
+  chronos_mini: &chronos
+    family: chronos
+    checkpoint: amazon/chronos-t5-mini
+    revision: main                # pin to a commit hash for an immutable record; the resolved sha is logged
+    device: auto
+    torch_dtype: bfloat16
+    context_length: 512
+    num_samples: 100
+    batch_size: 64
+    point_functional: median
+    store_raw_samples: true       # pre-transformation samples kept for sales targets
+    cache_dir: data/model_cache/huggingface
+  chronos_small:
+    <<: *chronos
+    checkpoint: amazon/chronos-t5-small
+  chronos_base:
+    <<: *chronos
+    checkpoint: amazon/chronos-t5-base
+    batch_size: 32
+  chronos_large:
+    <<: *chronos
+    checkpoint: amazon/chronos-t5-large
+    batch_size: 16
+  # ------------------------------------------------------------------ Lag-Llama (separate environment)
+  lag_llama:
+    family: lag_llama
+    ckpt_path: data/model_cache/lag-llama/lag-llama.ckpt
+    repo_path: external/lag-llama
+    revision: unrecorded          # set to the git commit of external/lag-llama and the checkpoint sha256
+    context_length: null          # null -> chosen by validation from context_grid (capped per frequency)
+    context_selection: validate   # 'validate' or 'cap'
+    context_grid: [32, 64, 128, 256]
+    num_samples: 100
+    batch_size: 64
+    device: auto
+    rope_scaling: true
+    point_functional: median
+    store_raw_samples: true
+  # ------------------------------------------------------------------ simple and intermittent controls
+  zero: {family: zero}
+  naive: {family: naive}
+  seasonal_naive: {family: seasonal_naive}
+  moving_average_28: {family: moving_average, window: 28}
+  croston: {family: croston, gamma: 0.1}
+  sba: {family: sba, gamma: 0.1}
+  tsb: {family: tsb, alpha: 0.1, beta: 0.1}
+  empirical_prefix: {family: empirical}
+
+# Chronological LightGBM tuning over the Section 3.3 search space (lr x leaves x min-leaf x feature fraction = 81).
+lightgbm_tuning:
+  m5: {enabled: true, search: grid, n_candidates: null, max_rounds: 2000, early_stopping: 100, series_fraction: 1.0}
+  dominick: {enabled: true, search: grid, n_candidates: null, max_rounds: 2000, early_stopping: 100, series_fraction: 1.0}
+  car_parts: {enabled: true, search: grid, n_candidates: null, max_rounds: 2000, early_stopping: 100, series_fraction: 1.0}

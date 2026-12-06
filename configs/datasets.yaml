@@ -1,0 +1,33 @@
+# Dataset specifications (Section 3.1, Table 3.1, Chapter 4).
+datasets:
+  m5:
+    frequency: D
+    season: 7
+    support: nonnegative          # daily unit sales
+    bottom_series: 30490
+    hierarchy_nodes: 42840
+    hierarchy_levels: 12
+    last_training_day: 1941       # archive profile and benchmark history
+    final_holdout: [1942, 1969]   # read from sales_test_evaluation.csv (Nixtla archive)
+    subsample_series: null        # must stay null in the full profile
+  dominick:
+    frequency: W
+    season: 52
+    support: real                 # signed weekly profit; negatives retained
+    archive_series_expected: 115704
+    alignment: series_age         # the TSF file has no calendar start per SKU
+    benchmark_sample_size: 20000  # "up to 20,000" model-benchmark series
+    sample_seed: 20261204
+    strata_length_bins: 5         # stratified by history length ...
+    strata_volatility_bins: 5     # ... and training-window volatility (proposal 7.2)
+    sample_ids_file: dominick_benchmark_sample_ids.csv   # persisted identifiers, reused on every run
+    subsample_series: null
+  car_parts:
+    frequency: M
+    season: 12
+    support: nonnegative          # monthly part units
+    series_expected: 2674
+    observations: 51              # January 1998 - March 2002
+    benchmark_release: filled     # all methods consume the zero-filled prefix (Section 4.4)
+    observed_mask_release: original_with_missing
+    subsample_series: null

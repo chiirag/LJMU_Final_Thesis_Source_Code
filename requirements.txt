@@ -1,0 +1,24 @@
+# Main environment (data, statistics, LightGBM, Chronos-T5, evaluation, reporting). Python 3.11.
+# Pins were chosen for mutual compatibility; verify on your platform and record the resolved set
+# (pip freeze > outputs/manifests/pip_freeze_main.txt) before the full run.
+numpy==1.26.4
+pandas==2.2.2
+scipy==1.13.1
+statsmodels==0.14.2
+statsforecast==1.7.8
+lightgbm==4.5.0
+pyarrow==16.1.0
+pyyaml==6.0.1
+joblib==1.4.2
+matplotlib==3.9.1
+openpyxl==3.1.5
+tabulate==0.9.0
+jinja2==3.1.4
+psutil==6.0.0
+nvidia-ml-py==12.555.43
+torch==2.3.1
+transformers==4.41.2
+accelerate==0.31.0
+huggingface_hub==0.23.4
+chronos-forecasting==1.4.1
+pytest==8.2.2

@@ -1,0 +1,10 @@
+# Full research profile: the complete methodology. validate_full_profile() refuses any
+# configuration that subsamples series, drops origins or swaps Chronos checkpoints.
+# Run:  python run_all.py --config configs/full.yaml --lagllama-python <lag-llama env python>
+includes: [datasets.yaml, models.yaml, evaluation.yaml, cost_assumptions.yaml]
+profile:
+  name: full
+  description: Complete benchmark populations, all origins, all Chronos-T5 checkpoints and Lag-Llama.
+compute:
+  threads: null
+paths: {}

@@ -1,0 +1,18 @@
+# GPU profile: full populations and models with hardware-accelerated foundation-model inference
+# and faster (documented) local-model and tuning engines. Not the full research profile.
+includes: [datasets.yaml, models.yaml, evaluation.yaml, cost_assumptions.yaml]
+profile:
+  name: gpu
+  description: Full populations; CUDA inference in bfloat16; statsforecast engines; random LightGBM search.
+models:
+  arima: {engine: statsforecast}
+  ets: {engine: statsforecast}
+  chronos_mini: {device: cuda, torch_dtype: bfloat16, batch_size: 256}
+  chronos_small: {device: cuda, torch_dtype: bfloat16, batch_size: 256}
+  chronos_base: {device: cuda, torch_dtype: bfloat16, batch_size: 128}
+  chronos_large: {device: cuda, torch_dtype: bfloat16, batch_size: 64}
+  lag_llama: {device: cuda, batch_size: 256}
+lightgbm_tuning:
+  m5: {enabled: true, search: random, n_candidates: 20, series_fraction: 0.25}
+  dominick: {enabled: true, search: random, n_candidates: 20, series_fraction: 1.0}
+  car_parts: {enabled: true, search: grid, n_candidates: null, series_fraction: 1.0}

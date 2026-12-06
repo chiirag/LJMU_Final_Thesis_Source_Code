@@ -1,0 +1,173 @@
+# Evaluation design, robustness definitions and analysis parameters.
+experiment:
+  seed: 20261204
+  datasets: [m5, dominick, car_parts]
+  models: [arima, ets, lgbm_point, lgbm_quantile, chronos_mini, chronos_small, chronos_base, chronos_large, lag_llama]
+  exclude_models: {}
+  exclude_lagllama: false
+  control_models:
+    m5: [naive, seasonal_naive, moving_average_28]
+    dominick: []
+    car_parts: [zero, naive, seasonal_naive, croston, sba, tsb]
+  final_holdout_models:
+    m5: [lgbm_point, lgbm_quantile, chronos_large, ets]
+  empirical_control_datasets: [car_parts]
+
+evaluation:
+  horizons: {m5: [7, 14, 28], dominick: [4, 8, 13], car_parts: [3, 6, 12]}
+  origins:
+    m5:            # 12 cutoffs 28 days apart (feasible prior grid 1,577 + 28j); all targets end by day 1,913
+      mode: arithmetic
+      start: 1577
+      step: 28
+      count: 12
+      min_train: 56
+      validation_count: 3          # 1,549/1,521/1,493 for H = 28: targets precede the first test origin
+      validation_step: 28
+    dominick:      # age-aligned (no calendar start); up to 12 origins per horizon per series
+      mode: tail
+      count: 12
+      step: 4                      # assumption: 4-week spacing between origins
+      min_train: 26
+      validation_count: 2
+      validation_step: 4
+    car_parts:     # cutoffs 37-48, 34-45 and 32-39 (12, 12 and 8 origins); all targets end by month 51
+      mode: explicit
+      horizons:
+        3: {start: 37, stop: 48}
+        6: {start: 34, stop: 45}
+        12: {start: 32, stop: 39}
+      min_train: 12
+      validation_count: 3
+      validation_step: 1
+  final_holdout:
+    m5: {origin: 1941, horizon: 28}
+  max_origins_override: null       # smoke/CPU profiles only; must be null in the full profile
+  scales:
+    m5: {mase_start: first_observation, rmsse_start: first_nonzero, short_history: exclude}
+    dominick: {mase_start: first_observation, rmsse_start: first_observation, short_history: exclude}
+    car_parts: {mase_start: first_observation, rmsse_start: first_observation, short_history: exclude}
+  wrmsse:
+    undefined_scale: drop_and_renormalise   # explicit exception rule; affected weight is recorded
+  common_cases: true
+  case_weighting: case               # 'case' (each eligible series-origin) or 'series' (equal series)
+  materiality_threshold: 5.0
+  failure_fallback_model: seasonal_naive
+
+storage:
+  store_samples: {m5: true, dominick: true, car_parts: true}
+
+robustness:
+  frozen_model: lgbm_point_frozen
+  horizon: {m5: 28, dominick: 13, car_parts: 12}
+  model_groups:                      # pooled shock/shift rows (Table 5.5)
+    Refit tree: [lgbm_point]
+    Frozen tree: [lgbm_point_frozen]
+    Chronos: [chronos_base, chronos_large]
+    Lag-Llama: [lag_llama]
+    Local: [arima, ets]
+  scheduled_model_groups:            # scheduled M5 column: Chronos large and ETS
+    Refit tree: [lgbm_point]
+    Frozen tree: [lgbm_point_frozen]
+    Chronos: [chronos_large]
+    Lag-Llama: [lag_llama]
+    Local: [ets]
+  recovery_bands: [0.05, 0.10, 0.20]
+  events:
+    m5: {shock_window: 28, z_threshold: 3.5, min_abs: 1.0, guard: 2, penalty_factor: 3.0, min_segment: 28,
+         min_level_change: 1.0, persist_window: 28, scheduled_window: 0, method: binseg}
+    dominick: {shock_window: 13, z_threshold: 3.5, min_abs: 1.0, guard: 1, penalty_factor: 3.0, min_segment: 13,
+               min_level_change: 1.0, persist_window: 13, method: binseg}
+    car_parts: {shock_window: 12, z_threshold: 3.5, min_abs: 1.0, guard: 1, penalty_factor: 3.0, min_segment: 6,
+                min_level_change: 1.0, persist_window: 6, method: binseg}
+
+feature_access:                      # Sections 4.3 / E.2
+  per_store: 8
+  seed: 20261204
+  cutoffs: [1857, 1885, 1913, 1941]
+  horizon: 28
+  train_origins: 27
+  train_origin_step: 14
+  price_delay: 14
+  num_boost_round: 90
+  lgb_params: {objective: l1, learning_rate: 0.05, num_leaves: 31, min_child_samples: 50, num_threads: 2,
+               deterministic: true, force_col_wise: true}
+
+recovery:                            # Section 4.4 moving-average control
+  n_series: 512
+  seed: 20261204
+  m5_last_day: 1941
+  spike: {ma_window: 4, min_obs: 16, baseline_window: 12, k_mad: 3.0, min_unit: 1.0, error_ratio: 1.10,
+          follow_up: 8, recovery_ratio: 1.10}
+
+supplementary:                       # Appendix C
+  context_shift: {sigma2: 9.0, shift: 4.0}
+  gaussian: {n_obs: 4096, n_paths: 100, seed: 20261204, scenarios: [[0.7, 0.0], [1.0, 0.0], [1.5, 0.0], [1.0, 0.5]]}
+  information_access: {n: 20000, seed: 20261205, base: 18.0, weekend: 3.0, price_effect: 6.0, event_effect: 4.0,
+                       noise_sd: 3.0, p_price: 0.18, p_event: 0.08, p_known: 0.60}
+  batch: {anchor_source: measured, anchor_model: chronos_small, ref_batch: 64, fixed_gb: 2.2, ref_peak_gb: 8.6,
+          ref_ms: 4.85, device_gb: 48.0, batches: [1, 2, 4, 8, 16, 32, 64, 128, 256, 384, 512]}
+
+inventory:                           # Section 6.2, Table 6.1
+  scenarios:
+    - category: Staple
+      cu: 9
+      co: 1
+      distribution: {kind: poisson, mean: 40}
+    - category: Seasonal line
+      cu: 7
+      co: 3
+      distribution:
+        kind: binomial_mixture
+        components: [{weight: 0.7, n: 60, p: 0.25}, {weight: 0.3, n: 60, p: 0.60}]
+    - category: Spare part
+      cu: 19
+      co: 1
+      distribution: {kind: discrete, support: [0, 1, 2, 4, 8], pmf: [0.72, 0.15, 0.07, 0.04, 0.02]}
+  cost_ratios: [1, 3, 9, 19, 49]
+  forecast_based:
+    enabled: true
+    cases:
+      - {dataset: car_parts, model: chronos_base, lead_time: 3, costs: [[19, 1], [9, 1]]}
+      - {dataset: m5, model: chronos_large, lead_time: 7, costs: [[9, 1], [7, 3]]}
+  selection_framework:               # Figure 6.4 / Section 6.4 starting candidates (all require matched validation)
+    - {decision: "Daily grocery replenishment with dependable calendars", target_support: "non-negative units",
+       starting_candidates: "pooled quantile LightGBM; target-only tree; frozen Chronos at the same cutoff"}
+    - {decision: "Finance forecasting signed product profit", target_support: "signed profit",
+       starting_candidates: "larger frozen Chronos checkpoints; signed-data local baselines"}
+    - {decision: "Spare-parts stocking over a protection period", target_support: "intermittent units",
+       starting_candidates: "zero; seasonal naive; TSB/Croston; distributional model evaluated at lead-time quantiles"}
+
+reporting:
+  contrasts:                         # Table 5.3 contrast family (named comparator = model_b)
+    - {dataset: m5, horizon: 28, model_a: lgbm_point, model_b: chronos_large}
+    - {dataset: m5, horizon: 28, model_a: chronos_large, model_b: chronos_mini}
+    - {dataset: m5, horizon: 28, model_a: chronos_large, model_b: chronos_base}
+    - {dataset: m5, horizon: 28, model_a: chronos_base, model_b: lag_llama}
+    - {dataset: m5, horizon: 28, model_a: chronos_base, model_b: ets}
+    - {dataset: dominick, horizon: 13, model_a: chronos_large, model_b: lgbm_point}
+    - {dataset: dominick, horizon: 13, model_a: chronos_base, model_b: arima}
+    - {dataset: car_parts, horizon: 12, model_a: chronos_base, model_b: ets}
+    - {dataset: car_parts, horizon: 12, model_a: chronos_base, model_b: lag_llama}
+  figure_5_1_models: [ets, lgbm_point, chronos_base, chronos_large, lag_llama]
+  figure_3_2_origins: [32, 35, 39]
+
+statistics:                          # Appendix F - optional, disabled by default (descriptive study)
+  enabled: false
+  n_boot: 2000
+  seed: 20261204
+  block_length: 2
+  comparisons:
+    - {dataset: m5, horizon: 28, model_a: lgbm_point, model_b: chronos_large, loss: scaled_abs, origin_spacing: 28}
+    - {dataset: dominick, horizon: 13, model_a: chronos_large, model_b: lgbm_point, loss: scaled_abs, origin_spacing: 4}
+    - {dataset: car_parts, horizon: 12, model_a: chronos_large, model_b: chronos_base, loss: scaled_abs, origin_spacing: 1}
+
+benchmarking:                        # Table 5.10 workload (Appendix G.2 protocol)
+  models: [arima, ets, lgbm_point, lgbm_quantile, chronos_mini, chronos_small, chronos_base, chronos_large, lag_llama]
+  batch_sizes: [16, 32, 64, 128]
+  reference_batch: 64
+  workload: {dataset: m5, horizon: 28, origin: 1913, n_series: 4096, local_n_series: 200, context_length: null,
+             num_samples: 100, warmup: 3, repetitions: 20, predict_batch: 1024, seed: 20261204, cold_in_subprocess: true}
+
+compute:
+  threads: null

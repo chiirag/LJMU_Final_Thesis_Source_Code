@@ -1,0 +1,42 @@
+# Operational cost assumptions (Sections 5.5, 6.3; Table 6.2; Appendix D.3).
+# Rates, schedules and overheads are ILLUSTRATIVE ASSUMPTIONS stated in the dissertation, not
+# measured procurement prices. Timing inputs come from measured benchmarks by default.
+cost:
+  timing_source: measured            # 'measured' (outputs/benchmarks/serving_summary.parquet) or a scenario name below
+  rates: {gpu_per_hour: 3.0, cpu_per_hour: 1.5, gpu_utilisation: 1.0, cpu_utilisation: 1.0}
+  refit_schedules: {quarterly: 4, monthly: 12, weekly: 52, daily: 365}
+  volumes: [1.0e4, 1.0e5, 1.0e6, 1.0e7, 1.0e8]
+  comparison: {frozen: chronos_small, refitted: lgbm_quantile}
+  fixed_overhead:
+    platform_usd: 600                # storage and orchestration (illustrative)
+    labour_hours: 24
+    labour_rate: 50
+    unequal_overheads_frozen: [0, 600, 1800, 3600]
+  sensitivity:
+    cadence: weekly
+    gpu_prices: [1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0]
+    gpu_utilisations: [0.25, 0.5, 0.75, 1.0]
+    refit_allocations: [0.5, 1.0]
+    cpu_prices: [0.75, 1.0, 1.5, 2.0, 3.0]
+  catalogue_growth:
+    reference: 30490
+    cadence: weekly
+    catalogue_sizes: [10000, 30490, 60980, 121960, 304900]
+    issues_per_series: 52
+    exponents: [1.0, 1.2, 1.5]
+  pareto: {dataset: m5, horizon: 28, volume: 1.0e6, cadence: weekly}
+  system_overrides: {}               # e.g. {chronos_small: {loads_per_year: 365}}
+  scenarios:
+    # Inputs as printed in the dissertation (Table 5.10, Section 5.5, Appendix D.3). Used ONLY when
+    # timing_source is set to this name, e.g. to reproduce the illustrative calculation; every
+    # output is labelled "scenario:dissertation_reported_inputs".
+    dissertation_reported_inputs:
+      systems:
+        chronos_small: {serve_ms_per_series: 4.85, serve_tier: gpu, load_seconds: 2.64, load_tier: gpu, refit_seconds: 0.0}
+        lgbm_quantile: {serve_ms_per_series: 0.78, serve_tier: cpu, load_seconds: 1.42, load_tier: cpu,
+                        refit_seconds: 892.0, refit_tier: cpu}
+        lgbm_point: {serve_ms_per_series: 0.09, serve_tier: cpu, load_seconds: 0.18, load_tier: cpu, refit_seconds: 892.0}
+        chronos_mini: {serve_ms_per_series: 2.40, serve_tier: gpu, load_seconds: 1.85, load_tier: gpu}
+        chronos_base: {serve_ms_per_series: 14.60, serve_tier: gpu, load_seconds: 5.12, load_tier: gpu}
+        chronos_large: {serve_ms_per_series: 46.80, serve_tier: gpu, load_seconds: 12.40, load_tier: gpu}
+        lag_llama: {serve_ms_per_series: 19.20, serve_tier: gpu, load_seconds: 2.15, load_tier: gpu}

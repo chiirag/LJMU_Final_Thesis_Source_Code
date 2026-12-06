@@ -1,0 +1,48 @@
+# CPU profile: resource-conscious run of the supported models on explicitly reduced populations.
+# Chronos base/large are omitted (impractical on CPU); results are NOT the full research results.
+includes: [datasets.yaml, models.yaml, evaluation.yaml, cost_assumptions.yaml]
+profile:
+  name: cpu
+  description: CPU-only; M5 2,000 series; Dominick 2,000 series; Chronos mini/small in float32.
+datasets:
+  m5: {subsample_series: 2000, subsample_seed: 20261204}
+  dominick: {benchmark_sample_size: 2000, sample_ids_file: dominick_cpu_sample_ids.csv}
+experiment:
+  models: [arima, ets, lgbm_point, lgbm_quantile, chronos_mini, chronos_small, lag_llama]
+models:
+  arima: {engine: statsforecast}
+  ets: {engine: statsforecast}
+  chronos_mini: {device: cpu, torch_dtype: float32, batch_size: 32}
+  chronos_small: {device: cpu, torch_dtype: float32, batch_size: 16}
+  lag_llama: {device: cpu, batch_size: 32}
+lightgbm_tuning:
+  m5: {enabled: true, search: random, n_candidates: 8, series_fraction: 0.5}
+  dominick: {enabled: true, search: random, n_candidates: 8}
+  car_parts: {enabled: true, search: random, n_candidates: 8}
+benchmarking:
+  models: [arima, ets, lgbm_point, lgbm_quantile, chronos_mini, chronos_small]
+  batch_sizes: [16, 32]
+  reference_batch: 32
+  workload: {n_series: 512, repetitions: 20, cold_in_subprocess: false}
+robustness:
+  model_groups:
+    Refit tree: [lgbm_point]
+    Frozen tree: [lgbm_point_frozen]
+    Chronos: [chronos_small]
+    Lag-Llama: [lag_llama]
+    Local: [arima, ets]
+  scheduled_model_groups:
+    Refit tree: [lgbm_point]
+    Frozen tree: [lgbm_point_frozen]
+    Chronos: [chronos_small]
+    Lag-Llama: [lag_llama]
+    Local: [ets]
+cost:
+  comparison: {frozen: chronos_small, refitted: lgbm_quantile}
+inventory:
+  forecast_based:
+    enabled: true
+    cases:
+      - {dataset: car_parts, model: chronos_small, lead_time: 3, costs: [[19, 1], [9, 1]]}
+compute:
+  threads: 8
