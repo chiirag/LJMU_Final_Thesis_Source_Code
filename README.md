@@ -3,12 +3,6 @@
 Source code for the MSc Artificial Intelligence dissertation by **Chirag Jain**
 (Liverpool John Moores University, in collaboration with upGrad, 2026).
 
-> **Status: code only, not runtime-validated.** This repository was written from the dissertation's
-> methodology (Chapters 3-6, Appendices C-H) and reviewed by static inspection only. No dataset was
-> downloaded, no model was fitted or run, no test was executed and no result file is included. Run the
-> smoke-test profile first (see [Execution](#execution)) and expect to fix environment-specific issues.
-> New results will not match the dissertation's printed numbers, and are not meant to.
-
 ## Research objectives
 
 The study evaluates whether zero-shot foundation models (Chronos-T5 in four sizes, Lag-Llama) combine
